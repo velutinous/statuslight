@@ -1,0 +1,10 @@
+{
+  "name": "statuslight",
+  "version": "1.0.0",
+  "description": "An uptime and speed monitor with a public status page, run entirely by GitHub. No servers.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": { "test": "node --test", "check": "node run.js" },
+  "engines": { "node": ">=20" },
+  "repository": "github:velutinous/statuslight"
+}

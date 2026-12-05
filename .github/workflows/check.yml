@@ -1,0 +1,45 @@
+name: Check sites
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ["README.md", "docs/**", "test/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Load the history so far
+        run: |
+          if git fetch --quiet --depth 1 origin gh-pages 2>/dev/null; then
+            git show FETCH_HEAD:history.json > "$RUNNER_TEMP/history.json" || true
+          fi
+
+      - name: Check every site
+        run: node run.js "$RUNNER_TEMP/history.json"
+
+      - name: Publish the status page
+        run: |
+          cd public
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Update status"
+          git push -q --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages

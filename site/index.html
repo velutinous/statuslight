@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status</title>
+<meta name="description" content="Live uptime and response times, checked automatically by statuslight.">
+<meta property="og:title" content="Status">
+<meta property="og:description" content="Live uptime and response times, checked automatically.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='42' fill='%232CB67D'/></svg>">
+<style>
+  :root { --bg: #0d0d14; --panel: #16161f; --line: #ffffff14; --text: #e6e6f0; --muted: #9a9ab0;
+    --up: #2CB67D; --partial: #ffb454; --down: #ff6b81; --none: #ffffff14; --purple: #7F5AF0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); min-height: 100vh;
+    background: radial-gradient(circle at 12% 0%, #7f5af02e, transparent 42%), radial-gradient(circle at 92% 8%, #2cb67d24, transparent 40%), var(--bg); }
+  main { max-width: 880px; margin: 0 auto; padding: 48px 20px 72px; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 22px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -0.01em; }
+  .top small { color: var(--muted); }
+  .banner { border-radius: 20px; padding: 26px 28px; display: flex; align-items: center; gap: 18px; border: 1px solid var(--line); background: var(--panel); }
+  .banner .dot { width: 18px; height: 18px; border-radius: 50%; flex: none; background: var(--muted); }
+  .banner h2 { margin: 0; font-size: clamp(22px, 4.5vw, 30px); letter-spacing: -0.02em; }
+  .banner p { margin: 2px 0 0; color: var(--muted); font-size: 15px; }
+  .banner.operational { background: linear-gradient(120deg, #2cb67d2e, #16161f 70%); border-color: #2cb67d66; }
+  .banner.operational .dot { background: var(--up); box-shadow: 0 0 0 6px #2cb67d33; animation: pulse 2.4s ease-in-out infinite; }
+  .banner.degraded { background: linear-gradient(120deg, #ffb4542e, #16161f 70%); border-color: #ffb45466; }
+  .banner.degraded .dot { background: var(--partial); box-shadow: 0 0 0 6px #ffb45433; }
+  .banner.outage { background: linear-gradient(120deg, #ff6b812e, #16161f 70%); border-color: #ff6b8166; }
+  .banner.outage .dot { background: var(--down); box-shadow: 0 0 0 6px #ff6b8133; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 11px #2cb67d00; } }
+  .site { margin-top: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .name { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 17px; min-width: 0; }
+  .name span.led { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .name a { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+  .name a:hover { text-decoration: underline; }
+  .stats { display: flex; gap: 22px; color: var(--muted); font-size: 14px; }
+  .stats b { color: var(--text); font-size: 16px; font-variant-numeric: tabular-nums; }
+  .pill { font: 700 11px system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; color: #0d0d14; }
+  .bars { display: flex; gap: 2px; height: 34px; margin: 16px 0 6px; }
+  .bars i { flex: 1; border-radius: 3px; background: var(--none); min-width: 1px; }
+  .up { background: var(--up) !important; } .partial { background: var(--partial) !important; } .down { background: var(--down) !important; }
+  .axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+  svg.spark { display: block; width: 100%; height: 44px; margin-top: 14px; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--muted); font-size: 13px; margin: 22px 2px 0; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+  a { color: #a78bfa; }
+  a:focus-visible { outline: 3px solid var(--up); outline-offset: 2px; border-radius: 4px; }
+  @media (max-width: 560px) { .bars { gap: 1px; } .stats { gap: 16px; } }
+  @media (prefers-reduced-motion: reduce) { .banner .dot { animation: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>Status</h1>
+    <small id="updated">Loading…</small>
+  </div>
+  <section class="banner" id="banner" aria-live="polite">
+    <div class="dot"></div>
+    <div><h2 id="headline">Checking…</h2><p id="subline"></p></div>
+  </section>
+  <div id="sites"></div>
+  <p class="legend" aria-hidden="true">
+    <span><i class="up"></i>No problems</span><span><i class="partial"></i>Some failed checks</span><span><i class="down"></i>Down all day</span><span><i style="background:var(--none)"></i>No data yet</span>
+  </p>
+  <footer>
+    Checked automatically about every 15 minutes from GitHub's servers. A site counts as down only after two failed attempts in a row.
+    Powered by <a href="https://github.com/velutinous/statuslight">statuslight</a>, a free status page that runs entirely on GitHub.
+  </footer>
+</main>
+
+<script type="module">
+  import { uptime, averageMs, currentState, dayBars, overall } from "./history.js";
+
+  const el = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  };
+  const svg = (tag, attrs) => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    return node;
+  };
+  const COLORS = { up: "var(--up)", down: "var(--down)", unknown: "var(--muted)" };
+  const HEADLINES = {
+    operational: ["All systems operational", "Every site answered its latest check."],
+    degraded: ["Some systems are down", "At least one site failed its latest check."],
+    outage: ["Major outage", "Every site failed its latest check."],
+    unknown: ["No data yet", "The first check has not finished."],
+  };
+
+  function ago(date) {
+    const minutes = Math.round((Date.now() - date) / 60000);
+    if (minutes < 1) return "just now";
+    if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+    const hours = Math.round(minutes / 60);
+    if (hours < 48) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+    return `${Math.round(hours / 24)} days ago`;
+  }
+
+  function sparkline(recent) {
+    const points = recent.filter((c) => c[1]).slice(-80);
+    const chart = svg("svg", { class: "spark", viewBox: "0 0 400 44", preserveAspectRatio: "none", role: "img", "aria-label": "Recent response times" });
+    if (points.length < 2) return chart;
+    const max = Math.max(...points.map((c) => c[2]), 1);
+    const xy = points.map((c, i) => [(i / (points.length - 1)) * 400, 40 - (c[2] / max) * 34]);
+    const line = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+    chart.append(svg("path", { d: `${line} L400 44 L0 44 Z`, fill: "#7F5AF0", "fill-opacity": ".14" }));
+    chart.append(svg("path", { d: line, fill: "none", stroke: "#9B7BFF", "stroke-width": "1.6", "vector-effect": "non-scaling-stroke" }));
+    return chart;
+  }
+
+  function render(history) {
+    const state = overall(history);
+    const banner = document.getElementById("banner");
+    banner.className = `banner ${state}`;
+    document.getElementById("headline").textContent = HEADLINES[state][0];
+    document.getElementById("subline").textContent = HEADLINES[state][1];
+    const updated = new Date(history.updated);
+    document.getElementById("updated").textContent = isNaN(updated) ? "" : `Last checked ${ago(updated)}`;
+
+    const list = document.getElementById("sites");
+    list.replaceChildren();
+    for (const [url, site] of Object.entries(history.sites)) {
+      const now = currentState(site);
+      const card = el("section", "site");
+      const row = el("div", "row");
+      const name = el("div", "name");
+      const led = el("span", "led");
+      led.style.background = COLORS[now];
+      const link = el("a", "", site.name);
+      if (/^https?:\/\//.test(url)) link.href = url;
+      link.rel = "noopener";
+      const pill = el("span", "pill", now === "up" ? "Up" : now === "down" ? "Down" : "No data");
+      pill.style.background = COLORS[now];
+      name.append(led, link, pill);
+
+      const stats = el("div", "stats");
+      const up = uptime(site);
+      const ms = averageMs(site);
+      const upStat = el("span");
+      upStat.append(el("b", "", up == null ? "–" : `${up}%`), document.createTextNode(" uptime"));
+      const msStat = el("span");
+      msStat.append(el("b", "", ms == null ? "–" : `${ms} ms`), document.createTextNode(" average"));
+      stats.append(upStat, msStat);
+      row.append(name, stats);
+
+      const bars = el("div", "bars");
+      bars.setAttribute("role", "img");
+      const days = dayBars(site);
+      const bad = days.filter((d) => d.state === "down" || d.state === "partial").length;
+      bars.setAttribute("aria-label", `Last 90 days: ${bad} day${bad === 1 ? "" : "s"} with failed checks`);
+      for (const d of days) {
+        const bar = el("i", d.state === "none" ? "" : d.state);
+        bar.title = d.total ? `${d.date}: ${d.up} of ${d.total} checks passed` : `${d.date}: no data`;
+        bars.append(bar);
+      }
+      const axis = el("div", "axis");
+      axis.append(el("span", "", "90 days ago"), el("span", "", "Today"));
+      card.append(row, bars, axis, sparkline(site.recent || []));
+      list.append(card);
+    }
+  }
+
+  async function load() {
+    try {
+      const response = await fetch("history.json", { cache: "no-cache" });
+      if (!response.ok) throw new Error();
+      render(await response.json());
+    } catch {
+      document.getElementById("headline").textContent = "No data yet";
+      document.getElementById("subline").textContent = "The first check has not finished. Come back in a few minutes.";
+      document.getElementById("updated").textContent = "";
+    }
+  }
+  load();
+  setInterval(load, 5 * 60 * 1000);
+</script>
+</body>
+</html>
