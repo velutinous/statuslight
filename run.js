@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from "node:fs";
 import { join } from "node:path";
 import { check, validateSites } from "./lib/check.js";
 import { emptyHistory, record } from "./lib/history.js";
+import { atomFeed } from "./lib/feed.js";
 
 const root = import.meta.dirname;
 const sites = validateSites(JSON.parse(readFileSync(join(root, "sites.json"), "utf8")));
@@ -23,7 +24,12 @@ for (const r of results) console.log(`${r.ok ? "UP  " : "DOWN"} ${String(Math.ro
 
 const out = join(root, "public");
 mkdirSync(out, { recursive: true });
-writeFileSync(join(out, "history.json"), JSON.stringify(record(history, results)));
+const updated = record(history, results);
+writeFileSync(join(out, "history.json"), JSON.stringify(updated));
+// On GitHub the page address is known, so the feed can link back to it.
+const [owner, repo] = (process.env.GITHUB_REPOSITORY || "").split("/");
+const link = owner && repo ? `https://${owner.toLowerCase()}.github.io/${repo}/` : "";
+writeFileSync(join(out, "feed.xml"), atomFeed(updated, { link }));
 copyFileSync(join(root, "site", "index.html"), join(out, "index.html"));
 copyFileSync(join(root, "site", "404.html"), join(out, "404.html"));
 copyFileSync(join(root, "lib", "history.js"), join(out, "history.js"));

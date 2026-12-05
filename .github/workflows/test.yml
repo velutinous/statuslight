@@ -18,10 +18,15 @@ jobs:
         with:
           node-version: 22
       - run: node --test
+      - name: Build the page as it will be published, with an empty history
+        run: |
+          mkdir _site
+          cp site/*.html lib/history.js _site/
+          node --input-type=module -e 'import { atomFeed } from "./lib/feed.js"; import { emptyHistory } from "./lib/history.js"; process.stdout.write(atomFeed(emptyHistory()));' > _site/feed.xml
       - name: Check the status page before it is published
         uses: velutinous/shipcheck@main
         with:
-          folder: site
+          folder: _site
           fail-on: medium
           # The page address differs for everyone who uses statuslight, so it has no fixed preview image.
           ignore: no-social-preview

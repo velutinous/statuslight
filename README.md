@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/preview.png" alt="A status page showing three sites, their uptime, 90 days of history and response times" width="760" />
+  <img src="docs/preview.png" alt="A status page showing three sites, their uptime over 7 and 90 days, daily history, response times and a list of incidents" width="760" />
   <br><sub>Example rendered with sample data. The live page shows real checks.</sub>
 </p>
 
@@ -33,7 +33,9 @@ Customers notice an outage before you do, and "is it down or is it just me?" is 
 
 - **A public status page** with a clear headline: all systems operational, some systems down, or major outage
 - **90 days of history** for each site, one bar per day
-- **Uptime percentage and average response time** for each site
+- **Uptime over the last 7 and 90 days, and average response time** for each site
+- **An incident history.** Every outage is recorded with when it started, about how long it lasted and why the check failed (an error code, a timeout, a certificate problem), in plain words.
+- **An incident feed** (`feed.xml`, Atom) that customers or colleagues can follow in a feed reader
 - **A response-time chart** of recent checks
 - **No false alarms from blips.** A site counts as down only after two failed attempts in a row.
 - **A tidy repository.** History lives on a separate branch as a single commit, so your main branch stays clean.
@@ -63,12 +65,13 @@ sites.json ──► GitHub Action (every ~15 min) ──► history.json ──
 ```
 
 - Each run requests every site once, follows redirects, and waits up to 10 seconds. A status below 400 counts as up.
-- Results are folded into `history.json`: the last 200 checks and a daily summary for 90 days, per site.
+- Results are folded into `history.json`: the last 200 checks, a daily summary for 90 days and the incidents of the last 90 days, per site.
+- An incident opens at the first failed check and closes at the first check that passes again. Its length is therefore accurate to about one gap between checks, and the page says "about".
 - The page and the data are published to the `gh-pages` branch, replacing the previous commit.
 
 ## Good to know
 
-- GitHub runs scheduled workflows on a best-effort basis, so checks can arrive late when GitHub is busy. This suits a public status page. It does not replace an alerting system that must wake someone at 3am.
+- GitHub runs scheduled workflows on a best-effort basis, so checks can arrive late when GitHub is busy. In practice a 15-minute schedule often runs closer to once an hour. This suits a public status page. It does not replace an alerting system that must wake someone at 3am.
 - Checks come from GitHub's servers, so response times show how the site performs from there, not from your customers' location.
 - On a public repository this uses no paid minutes. On a private one it counts against your Actions allowance.
 - Only monitor sites you run or have permission to check.

@@ -8,6 +8,7 @@
 <meta property="og:title" content="Status">
 <meta property="og:description" content="Live uptime and response times, checked automatically.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='42' fill='%232CB67D'/></svg>">
+<link rel="alternate" type="application/atom+xml" title="Incidents" href="feed.xml">
 <style>
   :root { --bg: #0d0d14; --panel: #16161f; --line: #ffffff14; --text: #e6e6f0; --muted: #9a9ab0;
     --up: #2CB67D; --partial: #ffb454; --down: #ff6b81; --none: #ffffff14; --purple: #7F5AF0; }
@@ -45,6 +46,14 @@
   svg.spark { display: block; width: 100%; height: 44px; margin-top: 14px; }
   .legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--muted); font-size: 13px; margin: 22px 2px 0; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .incidents h2 { margin: 0 0 4px; font-size: 17px; }
+  .incidents p { margin: 0; color: var(--muted); font-size: 14px; }
+  .incidents ol { list-style: none; margin: 12px 0 0; padding: 0; }
+  .incidents li { padding: 12px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 12px 1fr; gap: 4px 10px; align-items: baseline; }
+  .incidents li i { width: 10px; height: 10px; border-radius: 50%; background: var(--partial); }
+  .incidents li.ongoing i { background: var(--down); }
+  .incidents li b { font-weight: 650; }
+  .incidents li small { grid-column: 2; color: var(--muted); font-size: 13px; }
   footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
   a { color: #a78bfa; }
   a:focus-visible { outline: 3px solid var(--up); outline-offset: 2px; border-radius: 4px; }
@@ -66,14 +75,20 @@
   <p class="legend" aria-hidden="true">
     <span><i class="up"></i>No problems</span><span><i class="partial"></i>Some failed checks</span><span><i class="down"></i>Down all day</span><span><i style="background:var(--none)"></i>No data yet</span>
   </p>
+  <section class="site incidents" aria-labelledby="incidentsTitle">
+    <h2 id="incidentsTitle">Incidents</h2>
+    <p id="incidentsNote"></p>
+    <ol id="incidents"></ol>
+  </section>
   <footer>
-    Checked automatically about every 15 minutes from GitHub's servers. A site counts as down only after two failed attempts in a row.
+    Checked automatically from GitHub's servers, on a 15-minute schedule that GitHub often stretches to an hour when it is busy. A site counts as down only after two failed attempts in a row, and an incident's length is measured between checks, so it is approximate.
+    Follow incidents in a feed reader with the <a href="feed.xml">incident feed</a>.
     Powered by <a href="https://github.com/velutinous/statuslight">statuslight</a>, a free status page that runs entirely on GitHub.
   </footer>
 </main>
 
 <script type="module">
-  import { uptime, averageMs, currentState, dayBars, overall } from "./history.js";
+  import { averageMs, currentState, dayBars, overall, incidents, plainDuration, uptimeOver, monitoringSince } from "./history.js";
 
   const el = (tag, className, text) => {
     const node = document.createElement(tag);
@@ -141,13 +156,15 @@
       name.append(led, link, pill);
 
       const stats = el("div", "stats");
-      const up = uptime(site);
       const ms = averageMs(site);
+      const percent = (days) => { const up = uptimeOver(site, days); return up == null ? "–" : `${up}%`; };
+      const weekStat = el("span");
+      weekStat.append(el("b", "", percent(7)), document.createTextNode(" last 7 days"));
       const upStat = el("span");
-      upStat.append(el("b", "", up == null ? "–" : `${up}%`), document.createTextNode(" uptime"));
+      upStat.append(el("b", "", percent(90)), document.createTextNode(" last 90 days"));
       const msStat = el("span");
       msStat.append(el("b", "", ms == null ? "–" : `${ms} ms`), document.createTextNode(" average"));
-      stats.append(upStat, msStat);
+      stats.append(weekStat, upStat, msStat);
       row.append(name, stats);
 
       const bars = el("div", "bars");
@@ -165,6 +182,26 @@
       card.append(row, bars, axis, sparkline(site.recent || []));
       list.append(card);
     }
+    renderIncidents(history);
+  }
+
+  const when = (seconds) => new Date(seconds * 1000).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+  function renderIncidents(history) {
+    const all = incidents(history);
+    const since = monitoringSince(history);
+    const began = since ? new Date(since * 1000).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : null;
+    document.getElementById("incidentsNote").textContent = all.length
+      ? `${all.length} in the last 90 days${began ? `. Monitoring began on ${began}.` : "."}`
+      : began ? `None since monitoring began on ${began}.` : "None recorded.";
+    document.getElementById("incidents").replaceChildren(...all.slice(0, 20).map((i) => {
+      const item = el("li", i.ongoing ? "ongoing" : "");
+      const title = el("span");
+      title.append(el("b", "", i.name), document.createTextNode(i.ongoing ? ` is down, for about ${plainDuration(i.seconds)} so far` : ` was down for about ${plainDuration(i.seconds)}`));
+      const detail = el("small", "", `${when(i.from)}${i.ongoing ? "" : ` to ${when(i.to)}`}. It ${i.reason}. ${i.failed} failed check${i.failed === 1 ? "" : "s"}.`);
+      item.append(el("i"), title, detail);
+      return item;
+    }));
   }
 
   async function load() {
