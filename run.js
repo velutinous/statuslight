@@ -25,5 +25,6 @@ const out = join(root, "public");
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, "history.json"), JSON.stringify(record(history, results)));
 copyFileSync(join(root, "site", "index.html"), join(out, "index.html"));
+copyFileSync(join(root, "site", "404.html"), join(out, "404.html"));
 copyFileSync(join(root, "lib", "history.js"), join(out, "history.js"));
 writeFileSync(join(out, ".nojekyll"), "");

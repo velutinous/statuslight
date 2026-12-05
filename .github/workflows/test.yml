@@ -18,3 +18,10 @@ jobs:
         with:
           node-version: 22
       - run: node --test
+      - name: Check the status page before it is published
+        uses: velutinous/shipcheck@main
+        with:
+          folder: site
+          fail-on: medium
+          # The page address differs for everyone who uses statuslight, so it has no fixed preview image.
+          ignore: no-social-preview
